@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Block a commit whose staged changes contain a secret, using Betterleaks.
+#
+# This repo is public on GitHub, so a token that gets pushed is exposed at
+# once and has to be revoked, not just deleted. Scanning before the commit
+# exists is the only point where a leak is still free to undo.
+#
+# Enable per clone with: git config core.hooksPath .githooks
+#
+# How it works:
+#   --pre-commit --staged  scans only the staged diff, not the history.
+#   --redact               prints findings with the secret masked, so the
+#                          value does not land in terminal scrollback or
+#                          tmux history.
+#   Betterleaks exits 1 on a finding, and git aborts the commit.
+#
+# Fails closed when the binary is missing: a fresh clone must not skip the
+# scan without anyone noticing. `git commit --no-verify` is the deliberate
+# way past it.
+
+set -euo pipefail
+
+if ! command -v betterleaks >/dev/null 2>&1; then
+	cat >&2 <<'EOF'
+pre-commit: betterleaks is not installed, so the secret scan cannot run.
+Install it from https://github.com/betterleaks/betterleaks/releases and put
+the binary on PATH (for example in ~/.local/bin), then commit again.
+To commit without the scan, use: git commit --no-verify
+EOF
+	exit 1
+fi
+
+exec betterleaks git --pre-commit --staged --redact --verbose --no-banner .

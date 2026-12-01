@@ -104,3 +104,11 @@ statusline).
 - Keep `docs/SETUP.md` in sync when a plugin file changes: it embeds each
   file's full Lua and is hard-wrapped at 80 columns.
 - `plans/` is local-only (excluded via `.git/info/exclude`).
+- **Secret scanning:** `.githooks/pre-commit` runs Betterleaks (v1 CLI:
+  `betterleaks git --pre-commit --staged --redact`) on the staged diff and
+  fails closed when the binary is missing. It runs only after
+  `git config core.hooksPath .githooks`. Lint it with
+  `shellcheck .githooks/pre-commit`; scan the full history with
+  `betterleaks git --redact -v .`. Never bypass it with `--no-verify`; fix
+  the finding, or allow-list a false positive in `.betterleaksignore` with
+  a reason.
