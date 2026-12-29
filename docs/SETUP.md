@@ -622,27 +622,101 @@ Session gotchas:
   save time.
 - **Plain shells** (no command) come back as a default shell terminal.
 
-## Terminals: float by default
+## Terminals: float by default, F8 for lazygit
 
 AstroNvim's toggleterm opens plain terminals (`<F7>`, `<C-'>`,
 `<Leader>tn`, `<Leader>tp`) as a horizontal split. Make float the default
-direction.
+direction, and toggle lazygit with `<F8>`.
 
 Create `~/.config/nvim/lua/plugins/toggleterm.lua`:
 
 ```lua
 -- Open terminals floating by default (toggleterm's default is horizontal).
 -- Explicit directions (<Leader>th / <Leader>tv, neo-tree Th / Tv) still win.
+-- <F8> toggles lazygit in the same terminal as <Leader>gg, and hides it without
+-- quitting. <F7> inside lazygit switches to the normal terminal, and <F8>
+-- inside a normal terminal switches back.
+
+local toggle_lazygit -- AstroNvim's <Leader>gg action, set in `specs` below
+
+-- Run `open` to show another terminal, ready to type. Both steps are scheduled:
+-- closing a terminal queues a stopinsert, and opening one restores its last mode.
+local function open_ready(open)
+  vim.schedule(function()
+    open()
+    vim.schedule(function() vim.cmd "startinsert" end)
+  end)
+end
+
+-- :ToggleTerm would close a terminal that is already visible, such as a split,
+-- so focus that one instead.
+local function lazygit_to_terminal(lazygit)
+  lazygit:close()
+  open_ready(function()
+    local visible = vim.iter(require("toggleterm.terminal").get_all()):find(function(t) return t:is_open() end)
+    if visible then
+      visible:focus()
+    else
+      vim.cmd "ToggleTerm"
+    end
+  end)
+end
+
+-- A split stays visible behind lazygit. A float closes, and is saved as the
+-- last view so <F7> returns to this terminal and not to the first one.
+local function terminal_to_lazygit(term)
+  if term:is_float() then
+    term:close()
+    require("toggleterm.ui").save_terminal_view({ term.id }, term.id)
+  end
+  open_ready(toggle_lazygit)
+end
+
 ---@type LazySpec
 return {
   "akinsho/toggleterm.nvim",
-  opts = { direction = "float" },
+  specs = {
+    {
+      "AstroNvim/astrocore",
+      opts = function(_, opts)
+        -- AstroNvim only sets <Leader>gg when git and lazygit are installed
+        local lazygit = opts.mappings.n["<Leader>gg"]
+        if not lazygit then return end
+        toggle_lazygit = lazygit[1]
+        opts.mappings.n["<F8>"] = { toggle_lazygit, desc = "Toggle lazygit" }
+      end,
+    },
+  },
+  opts = function(_, opts)
+    opts.direction = "float"
+    local on_create = opts.on_create
+    opts.on_create = function(t)
+      if on_create then on_create(t) end -- keep AstroNvim's own mappings
+      local function map(lhs, rhs, desc) vim.keymap.set({ "n", "t" }, lhs, rhs, { desc = desc, buffer = t.bufnr }) end
+      if t.cmd and t.cmd:match "^lazygit" then
+        map("<F8>", function() t:toggle() end, "Toggle lazygit")
+        map("<F7>", function() lazygit_to_terminal(t) end, "Switch to terminal")
+      elseif toggle_lazygit and not t.hidden then -- hidden: AstroNvim's node, gdu, btm, ...
+        map("<F8>", function() terminal_to_lazygit(t) end, "Switch to lazygit")
+      end
+    end
+  end,
 }
 ```
 
 Terminals that pass their own direction keep it: `<Leader>th` and
 `<Leader>tv` still split, and a restored session reopens each terminal in
 the layout it was saved with.
+
+`<F8>` opens the same lazygit terminal as `<Leader>gg`. Pressed inside
+lazygit, it hides the window and leaves lazygit running, so the next
+`<F8>` returns to the same place. Quit lazygit with `q` to end it. The key
+is set only when `git` and `lazygit` are installed.
+
+`<F7>` inside lazygit hides it and switches to the normal terminal, or
+focuses that terminal if it is already visible in a split. `<F8>` inside a
+normal terminal switches back to lazygit. Programs in that terminal no
+longer receive `<F8>`, such as `htop` or `mc`.
 
 ## Marks: swap ' and `
 
@@ -691,6 +765,8 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
 | `resession.lua` + `extensions/terminals.lua` | Sessions save and reopen toggleterm terminals |
 | `toggleterm.lua` `direction = "float"` | Plain terminals open floating instead of a horizontal split |
+| `toggleterm.lua` `<F8>` | Shows and hides lazygit without quitting it |
+| `toggleterm.lua` `<F7>` in lazygit, `<F8>` in a terminal | Switch between lazygit and the normal terminal |
 | `marks.lua` swap | `'` jumps to the exact mark position, `` ` `` to the line |
 
 ## Gotchas
