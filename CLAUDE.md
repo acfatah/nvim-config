@@ -55,7 +55,7 @@ line is removed. Active custom files:
 
 | File | Purpose |
 |---|---|
-| `plugins/neo-tree.lua` | cd into `nvim <dir>` arg; `__git_ps1` flags on repo roots; tracks neo-tree `main` |
+| `plugins/neo-tree.lua` | cd into `nvim <dir>` arg; `__git_ps1` flags on repo roots; `/` searches visible rows, `g/` is the default recursive filter; tracks neo-tree `main` |
 | `plugins/diffview.lua` | diffview.nvim + `<Leader>gD/gh/gH/gm` |
 | `plugins/codetime-dev.lua` | codetime.dev dashboard client (acfatah) + heirline statusline item |
 | `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two |

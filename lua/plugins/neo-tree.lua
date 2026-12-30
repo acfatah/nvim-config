@@ -145,5 +145,16 @@ return {
     -- AstroNvim's `["<Space>"] = false` misses it and toggle_node shadows leader
     opts.window.mappings["<Space>"] = nil
     opts.window.mappings["<space>"] = "none"
+
+    -- `/`: Vim's own search, so only rows visible in the tree match;
+    -- `g/`: neo-tree's default `/`, which also searches closed folders.
+    -- Set on `filesystem`, whose default `/` wins over `opts.window`
+    fs.window = fs.window or {}
+    fs.window.mappings = fs.window.mappings or {}
+    fs.window.mappings["/"] = {
+      function() vim.api.nvim_feedkeys("/", "n", false) end,
+      desc = "search_visible",
+    }
+    fs.window.mappings["g/"] = "fuzzy_finder"
   end,
 }

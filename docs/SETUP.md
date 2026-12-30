@@ -222,6 +222,17 @@ return {
     opts.window.mappings = opts.window.mappings or {}
     opts.window.mappings["<Space>"] = nil
     opts.window.mappings["<space>"] = "none"
+
+    -- `/`: Vim's own search, so only rows visible in the tree match;
+    -- `g/`: neo-tree's default `/`, which also searches closed folders.
+    -- Set on `filesystem`, whose default `/` wins over `opts.window`
+    fs.window = fs.window or {}
+    fs.window.mappings = fs.window.mappings or {}
+    fs.window.mappings["/"] = {
+      function() vim.api.nvim_feedkeys("/", "n", false) end,
+      desc = "search_visible",
+    }
+    fs.window.mappings["g/"] = "fuzzy_finder"
   end,
 }
 ```
@@ -760,6 +771,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `bind_to_cwd = true` | Tree root and `:cd` stay in sync both ways |
 | `follow_current_file` | Tree highlights the file you switch to |
 | `filtered_items` | Dotfiles and gitignored files always shown (`H` toggles) |
+| `/` and `g/` in the tree | `/` jumps to a visible row; `g/` filters by name, closed folders included |
 | `components.name = name_with_git_flags` | Appends `*+$%` + color to repo/worktree root folders |
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
