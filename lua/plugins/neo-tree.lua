@@ -80,6 +80,9 @@ end
 
 local match_ns = vim.api.nvim_create_namespace "neotree_filter_visible"
 
+-- smart case, like `g/`: a capital letter in `query` makes it case-sensitive
+local function fold_case(text, query) return query:find "%u" and text or text:lower() end
+
 -- mark every `query` match inside the names drawn in the tree
 local function highlight_matches(state, query)
   vim.api.nvim_buf_clear_namespace(state.bufnr, match_ns, 0, -1)
@@ -94,7 +97,7 @@ local function highlight_matches(state, query)
         if offset then break end
         len = len - 1
       end
-      local drawn = node.name:sub(1, len):lower()
+      local drawn = fold_case(node.name:sub(1, len), query)
       local from, to = drawn:find(query, 1, true)
       while from do
         vim.api.nvim_buf_set_extmark(state.bufnr, match_ns, row - 1, offset + from - 2, {
@@ -123,7 +126,7 @@ local function filter_visible(state)
     local tree = vim.deepcopy(original)
     local first
     local function prune(node)
-      local matches = node.name:lower():find(query, 1, true) ~= nil
+      local matches = fold_case(node.name, query):find(query, 1, true) ~= nil
       if matches and not first then first = node:get_id() end
       local keep = matches
       if node:is_expanded() then
@@ -169,7 +172,7 @@ local function filter_visible(state)
       prompt = " ",
       on_change = function(value)
         vim.schedule(function()
-          if state.filtering_visible then show(value:lower()) end
+          if state.filtering_visible then show(value) end
         end)
       end,
       on_close = function()

@@ -166,6 +166,9 @@ end
 
 local match_ns = vim.api.nvim_create_namespace "neotree_filter_visible"
 
+-- smart case, like `g/`: a capital letter in `query` makes it case-sensitive
+local function fold_case(text, query) return query:find "%u" and text or text:lower() end
+
 -- mark every `query` match inside the names drawn in the tree
 local function highlight_matches(state, query)
   vim.api.nvim_buf_clear_namespace(state.bufnr, match_ns, 0, -1)
@@ -180,7 +183,7 @@ local function highlight_matches(state, query)
         if offset then break end
         len = len - 1
       end
-      local drawn = node.name:sub(1, len):lower()
+      local drawn = fold_case(node.name:sub(1, len), query)
       local from, to = drawn:find(query, 1, true)
       while from do
         vim.api.nvim_buf_set_extmark(state.bufnr, match_ns, row - 1, offset + from - 2, {
@@ -209,7 +212,7 @@ local function filter_visible(state)
     local tree = vim.deepcopy(original)
     local first
     local function prune(node)
-      local matches = node.name:lower():find(query, 1, true) ~= nil
+      local matches = fold_case(node.name, query):find(query, 1, true) ~= nil
       if matches and not first then first = node:get_id() end
       local keep = matches
       if node:is_expanded() then
@@ -255,7 +258,7 @@ local function filter_visible(state)
       prompt = " ",
       on_change = function(value)
         vim.schedule(function()
-          if state.filtering_visible then show(value:lower()) end
+          if state.filtering_visible then show(value) end
         end)
       end,
       on_close = function()
@@ -884,7 +887,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `bind_to_cwd = true` | Tree root and `:cd` stay in sync both ways |
 | `follow_current_file` | Tree highlights the file you switch to |
 | `filtered_items` | Dotfiles and gitignored files always shown (`H` toggles) |
-| `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches; `g/` also searches closed folders |
+| `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches; `g/` also searches closed folders; in both, a capital letter makes the search case-sensitive |
 | `components.name = name_with_git_flags` | Appends `*+$%` + color to repo/worktree root folders |
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
