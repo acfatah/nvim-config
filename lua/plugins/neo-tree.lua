@@ -78,6 +78,122 @@ local function name_with_git_flags(config, node, state)
   return { result, { text = flags, highlight = hl } }
 end
 
+local match_ns = vim.api.nvim_create_namespace "neotree_filter_visible"
+
+-- mark every `query` match inside the names drawn in the tree
+local function highlight_matches(state, query)
+  vim.api.nvim_buf_clear_namespace(state.bufnr, match_ns, 0, -1)
+  if query == "" then return end
+  for row, line in ipairs(vim.api.nvim_buf_get_lines(state.bufnr, 0, -1, false)) do
+    local node = state.tree:get_node(row)
+    if node and node:get_depth() > 1 then
+      -- a narrow sidebar cuts long names, so look for the longest drawn part
+      local len, offset = #node.name, nil
+      while len > 0 do
+        offset = line:find(node.name:sub(1, len), 1, true)
+        if offset then break end
+        len = len - 1
+      end
+      local drawn = node.name:sub(1, len):lower()
+      local from, to = drawn:find(query, 1, true)
+      while from do
+        vim.api.nvim_buf_set_extmark(state.bufnr, match_ns, row - 1, offset + from - 2, {
+          end_col = offset + to - 1,
+          hl_group = "Search",
+          priority = 5000, -- above neo-tree's own name colors
+        })
+        from, to = drawn:find(query, to + 1, true)
+      end
+    end
+  end
+end
+
+-- `/` in the tree: hide rows that don't match as you type. Works on the rows
+-- already shown, so closed folders are never searched (neo-tree's own filter,
+-- on `g/`, rescans the disk)
+local function filter_visible(state)
+  local Input = require "nui.input"
+  local popups = require "neo-tree.ui.popups"
+  local renderer = require "neo-tree.ui.renderer"
+  local winid = vim.api.nvim_get_current_win()
+  local original = state.tree
+
+  -- redraw the tree with only the visible rows whose name contains `query`
+  local function show(query)
+    local tree = vim.deepcopy(original)
+    local first
+    local function prune(node)
+      local matches = node.name:lower():find(query, 1, true) ~= nil
+      if matches and not first then first = node:get_id() end
+      local keep = matches
+      if node:is_expanded() then
+        for _, child in ipairs(tree:get_nodes(node:get_id())) do
+          if prune(child) then keep = true end
+        end
+      end
+      if not keep then tree:remove_node(node:get_id()) end
+      return keep
+    end
+    if query ~= "" then
+      for _, root in ipairs(tree:get_nodes()) do
+        for _, child in ipairs(tree:get_nodes(root:get_id())) do
+          prune(child)
+        end
+      end
+    end
+    state.tree = tree
+    renderer.redraw(state)
+    highlight_matches(state, query)
+    if first then renderer.focus_node(state, first, true) end
+  end
+
+  -- bring every row back, with the cursor on the selected one
+  local function restore()
+    local node = state.tree:get_node()
+    state.tree = original
+    renderer.redraw(state)
+    highlight_matches(state, "")
+    if node then renderer.focus_node(state, node:get_id()) end
+    return node
+  end
+
+  local width = vim.api.nvim_win_get_width(winid) - 2
+  local input = Input(
+    popups.popup_options("Filter visible:", width, {
+      relative = "win",
+      winid = winid,
+      position = { row = vim.api.nvim_win_get_height(winid) - 3, col = 0 },
+      size = width,
+    }),
+    {
+      prompt = " ",
+      on_change = function(value)
+        vim.schedule(function()
+          if state.filtering_visible then show(value:lower()) end
+        end)
+      end,
+      on_close = function()
+        state.filtering_visible = false
+        restore()
+      end,
+      on_submit = function()
+        state.filtering_visible = false
+        local node = restore()
+        if node and node.type == "file" then state.commands.open(state) end
+      end,
+    }
+  )
+  state.filtering_visible = true
+  input:mount()
+  local function move(step)
+    return function() renderer.focus_node(state, nil, true, step, 3) end
+  end
+  for _, key in ipairs { "<Down>", "<C-n>" } do input:map("i", key, move(1)) end
+  for _, key in ipairs { "<Up>", "<C-p>" } do input:map("i", key, move(-1)) end
+  input:map("i", "<Esc>", function() input:unmount() end)
+  input:on("BufLeave", function() input:unmount() end, { once = true })
+end
+
 return {
   "nvim-neo-tree/neo-tree.nvim",
   -- track main until a release ships 162f9b9 (E95 on stale-tab render)
@@ -146,15 +262,12 @@ return {
     opts.window.mappings["<Space>"] = nil
     opts.window.mappings["<space>"] = "none"
 
-    -- `/`: Vim's own search, so only rows visible in the tree match;
+    -- `/`: filter the visible rows only;
     -- `g/`: neo-tree's default `/`, which also searches closed folders.
     -- Set on `filesystem`, whose default `/` wins over `opts.window`
     fs.window = fs.window or {}
     fs.window.mappings = fs.window.mappings or {}
-    fs.window.mappings["/"] = {
-      function() vim.api.nvim_feedkeys("/", "n", false) end,
-      desc = "search_visible",
-    }
+    fs.window.mappings["/"] = { filter_visible, desc = "filter_visible" }
     fs.window.mappings["g/"] = "fuzzy_finder"
   end,
 }
