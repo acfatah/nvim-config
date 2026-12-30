@@ -197,6 +197,68 @@ local function filter_visible(state)
   input:on("BufLeave", function() input:unmount() end, { once = true })
 end
 
+local function is_blank(buf)
+  local bo = vim.bo[buf]
+  return vim.api.nvim_buf_get_name(buf) == "" and bo.buftype == "" and not bo.modified
+end
+
+-- non-floating windows of the current tab, without the tree
+local function editor_wins()
+  return vim.tbl_filter(function(win)
+    local buf = vim.api.nvim_win_get_buf(win)
+    return vim.api.nvim_win_get_config(win).relative == "" and vim.bo[buf].filetype ~= "neo-tree"
+  end, vim.api.nvim_tabpage_list_wins(0))
+end
+
+-- once a file is shown: restore the width of a widened tree, and delete the
+-- empty buffer as soon as no window shows it
+local function on_next_file(blank, tree_win, width)
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = vim.api.nvim_create_augroup("neotree_after_last_close", { clear = true }),
+    desc = "Restore Neo-tree width and drop the empty buffer",
+    callback = function()
+      if tree_win and not vim.api.nvim_win_is_valid(tree_win) then tree_win = nil end
+      if tree_win and vim.api.nvim_win_get_tabpage(tree_win) == vim.api.nvim_get_current_tabpage() then
+        for _, win in ipairs(editor_wins()) do
+          if not is_blank(vim.api.nvim_win_get_buf(win)) then
+            vim.api.nvim_win_set_width(tree_win, width)
+            tree_win = nil
+            break
+          end
+        end
+      end
+
+      -- `:edit` reuses the empty buffer for the file, so it may be gone already
+      local unused = vim.api.nvim_buf_is_valid(blank) and is_blank(blank)
+      if unused and #vim.fn.win_findbuf(blank) > 0 then return end
+      if unused then
+        vim.schedule(function()
+          if vim.api.nvim_buf_is_valid(blank) and is_blank(blank) and #vim.fn.win_findbuf(blank) == 0 then
+            vim.api.nvim_buf_delete(blank, {})
+          end
+        end)
+      end
+      return tree_win == nil
+    end,
+  })
+end
+
+-- close the buffer; after the last file, focus the tree and widen it
+local function close_buffer(force)
+  local was_listed = vim.bo.buflisted
+  require("astrocore.buffer").close(0, force)
+  if not was_listed or not is_blank(0) or not vim.iter(vim.t.bufs):all(is_blank) then return end
+  local blank = vim.api.nvim_get_current_buf()
+  vim.cmd.Neotree "focus"
+  local tree_win, width
+  if vim.bo.filetype == "neo-tree" and #editor_wins() == 1 then
+    tree_win = vim.api.nvim_get_current_win()
+    width = vim.api.nvim_win_get_width(tree_win)
+    vim.api.nvim_win_set_width(tree_win, vim.o.columns)
+  end
+  on_next_file(blank, tree_win, width)
+end
+
 return {
   "nvim-neo-tree/neo-tree.nvim",
   -- track main until a release ships 162f9b9 (E95 on stale-tab render)
@@ -205,6 +267,12 @@ return {
     {
       "AstroNvim/astrocore",
       opts = {
+        mappings = {
+          n = {
+            ["<Leader>c"] = { function() close_buffer() end, desc = "Close buffer" },
+            ["<Leader>C"] = { function() close_buffer(true) end, desc = "Force close buffer" },
+          },
+        },
         autocmds = {
           -- neo-tree's git watcher misses repos nested under a non-git tree root
           neotree_repo_git_flags = {
