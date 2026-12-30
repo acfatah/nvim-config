@@ -324,6 +324,12 @@ return {
       event = "git_event",
       handler = refresh_all_git_summaries,
     })
+    -- nothing to complete in the tree; without this, blink.cmp opens its menu
+    -- when the `/` filter closes while still in insert mode
+    table.insert(opts.event_handlers, {
+      event = "neo_tree_buffer_enter",
+      handler = function() vim.b.completion = false end,
+    })
 
     -- `M`: preview the file under the cursor with :Glow (init.lua)
     opts.commands = opts.commands or {}
