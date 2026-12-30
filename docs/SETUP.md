@@ -247,6 +247,7 @@ local function filter_visible(state)
   end
 
   local width = vim.api.nvim_win_get_width(winid) - 2
+  local last_value = ""
   local input = Input(
     popups.popup_options("Filter visible:", width, {
       relative = "win",
@@ -257,6 +258,10 @@ local function filter_visible(state)
     {
       prompt = " ",
       on_change = function(value)
+        -- Enter also fires this, with the same text; filtering again would move
+        -- the selection back to the first match
+        if value == last_value then return end
+        last_value = value
         vim.schedule(function()
           if state.filtering_visible then show(value) end
         end)
@@ -268,7 +273,8 @@ local function filter_visible(state)
       on_submit = function()
         state.filtering_visible = false
         local node = restore()
-        if node and node.type == "file" then state.commands.open(state) end
+        -- an open folder stays open: `open` would close it
+        if node and not node:is_expanded() then state.commands.open(state) end
       end,
     }
   )
@@ -966,7 +972,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `bind_to_cwd = true` | Tree root and `:cd` stay in sync both ways |
 | `follow_current_file` | Tree highlights the file you switch to |
 | `filtered_items` | Dotfiles and gitignored files always shown (`H` toggles) |
-| `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches; `g/` also searches closed folders; in both, a capital letter makes the search case-sensitive |
+| `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches, and Enter opens the selected file or expands the selected folder; `g/` also searches closed folders; in both, a capital letter makes the search case-sensitive |
 | `components.name = name_with_git_flags` | Appends `*+$%` + color to repo/worktree root folders |
 | `<Space>c` / `<Space>C` (`close_buffer`) | After the last file closes, focuses a widened tree instead of an empty buffer; opening a file restores the width and drops that buffer |
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
