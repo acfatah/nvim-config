@@ -161,6 +161,7 @@ local function filter_visible(state)
   end
 
   local width = vim.api.nvim_win_get_width(winid) - 2
+  local last_value = ""
   local input = Input(
     popups.popup_options("Filter visible:", width, {
       relative = "win",
@@ -171,6 +172,10 @@ local function filter_visible(state)
     {
       prompt = " ",
       on_change = function(value)
+        -- Enter also fires this, with the same text; filtering again would move
+        -- the selection back to the first match
+        if value == last_value then return end
+        last_value = value
         vim.schedule(function()
           if state.filtering_visible then show(value) end
         end)
@@ -182,7 +187,8 @@ local function filter_visible(state)
       on_submit = function()
         state.filtering_visible = false
         local node = restore()
-        if node and node.type == "file" then state.commands.open(state) end
+        -- an open folder stays open: `open` would close it
+        if node and not node:is_expanded() then state.commands.open(state) end
       end,
     }
   )
