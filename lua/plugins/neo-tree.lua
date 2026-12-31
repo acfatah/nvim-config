@@ -352,5 +352,12 @@ return {
     fs.window.mappings = fs.window.mappings or {}
     fs.window.mappings["/"] = { filter_visible, desc = "filter_visible" }
     fs.window.mappings["g/"] = "fuzzy_finder"
+
+    -- stage / unstage the file or directory under the cursor; by default
+    -- these keys exist only in the Git tab. `gt` toggles files, but on a
+    -- directory it only stages
+    fs.window.mappings["ga"] = "git_add_file"
+    fs.window.mappings["gu"] = "git_unstage_file"
+    fs.window.mappings["gt"] = "git_toggle_file_stage"
   end,
 }
