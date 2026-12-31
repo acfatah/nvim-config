@@ -438,6 +438,13 @@ return {
     fs.window.mappings = fs.window.mappings or {}
     fs.window.mappings["/"] = { filter_visible, desc = "filter_visible" }
     fs.window.mappings["g/"] = "fuzzy_finder"
+
+    -- stage / unstage the file or directory under the cursor; by default
+    -- these keys exist only in the Git tab. `gt` toggles files, but on a
+    -- directory it only stages
+    fs.window.mappings["ga"] = "git_add_file"
+    fs.window.mappings["gu"] = "git_unstage_file"
+    fs.window.mappings["gt"] = "git_toggle_file_stage"
   end,
 }
 ```
@@ -979,6 +986,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `follow_current_file` | Tree highlights the file you switch to |
 | `filtered_items` | Dotfiles and gitignored files always shown (`H` toggles) |
 | `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches, and Enter opens the selected file or expands the selected folder; `g/` also searches closed folders; in both, a capital letter makes the search case-sensitive |
+| `ga`, `gu` and `gt` in the tree | `ga` stages and `gu` unstages the file or directory under the cursor; `gt` toggles a file, but on a directory it only stages |
 | `neo_tree_buffer_enter` handler | Turns completion off in the tree, so no menu opens over it |
 | `components.name = name_with_git_flags` | Appends `*+$%` + color to repo/worktree root folders |
 | `<Space>c` / `<Space>C` (`close_buffer`) | After the last file closes, focuses a widened tree instead of an empty buffer; opening a file restores the width and drops that buffer |
