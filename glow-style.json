@@ -32,15 +32,15 @@
     "prefix": "▌ "
   },
   "h4": {
-    "prefix": "│ ",
+    "prefix": "▏ ",
     "bold": false
   },
   "h5": {
-    "prefix": "│· ",
+    "prefix": "▏· ",
     "bold": false
   },
   "h6": {
-    "prefix": "│· ",
+    "prefix": "▏·· ",
     "color": "#5eaab5",
     "bold": false
   },
