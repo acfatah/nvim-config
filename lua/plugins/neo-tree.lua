@@ -249,10 +249,38 @@ local function on_next_file(blank, tree_win, width)
   })
 end
 
+-- without autocmds, which would add the buffers to the tabline
+local function set_listed(bufs, listed)
+  local eventignore = vim.o.eventignore
+  vim.o.eventignore = "all"
+  for _, buf in ipairs(bufs) do
+    if vim.api.nvim_buf_is_valid(buf) then vim.bo[buf].buflisted = listed end
+  end
+  vim.o.eventignore = eventignore
+end
+
+-- `:bdelete` empties the window of the last listed buffer, but closes it while
+-- others are listed; with only the tree left, Neovim then quits. A loaded
+-- session can list buffers missing from the tabline (old terminals), so unlist
+-- them while the last file closes. Returns the buffers to list again
+local function unlist_strays()
+  local bufs = vim.t.bufs or {}
+  if #bufs > 1 or #vim.api.nvim_list_tabpages() > 1 then return {} end
+  local current = vim.api.nvim_get_current_buf()
+  local strays = vim.tbl_filter(
+    function(buf) return vim.bo[buf].buflisted and buf ~= current and not vim.tbl_contains(bufs, buf) end,
+    vim.api.nvim_list_bufs()
+  )
+  set_listed(strays, false)
+  return strays
+end
+
 -- close the buffer; after the last file, focus the tree and widen it
 local function close_buffer(force)
   local was_listed = vim.bo.buflisted
+  local hidden = was_listed and unlist_strays() or {}
   require("astrocore.buffer").close(0, force)
+  set_listed(hidden, true)
   if not was_listed or not is_blank(0) or not vim.iter(vim.t.bufs):all(is_blank) then return end
   local blank = vim.api.nvim_get_current_buf()
   vim.cmd.Neotree "focus"
