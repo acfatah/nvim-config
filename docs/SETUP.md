@@ -410,6 +410,12 @@ return {
       event = "git_event",
       handler = refresh_all_git_summaries,
     })
+    -- nothing to complete in the tree; without this, blink.cmp opens its menu
+    -- when the `/` filter closes while still in insert mode
+    table.insert(opts.event_handlers, {
+      event = "neo_tree_buffer_enter",
+      handler = function() vim.b.completion = false end,
+    })
 
     -- `M`: preview the file under the cursor with :Glow (init.lua)
     opts.commands = opts.commands or {}
@@ -973,6 +979,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `follow_current_file` | Tree highlights the file you switch to |
 | `filtered_items` | Dotfiles and gitignored files always shown (`H` toggles) |
 | `/` and `g/` in the tree | `/` filters the visible rows as you type and highlights matches, and Enter opens the selected file or expands the selected folder; `g/` also searches closed folders; in both, a capital letter makes the search case-sensitive |
+| `neo_tree_buffer_enter` handler | Turns completion off in the tree, so no menu opens over it |
 | `components.name = name_with_git_flags` | Appends `*+$%` + color to repo/worktree root folders |
 | `<Space>c` / `<Space>C` (`close_buffer`) | After the last file closes, focuses a widened tree instead of an empty buffer; opening a file restores the width and drops that buffer |
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
