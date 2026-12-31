@@ -1075,6 +1075,7 @@ Create `~/.config/nvim/lua/plugins/toggleterm.lua`:
 -- quitting. <F7> inside lazygit switches to the normal terminal, and <F8>
 -- inside a normal terminal switches back.
 -- Shift+F7 lists the plain terminals to pick one, from anywhere.
+-- <F12> inside a floating terminal, lazygit included, toggles fullscreen.
 -- Plain terminals run in tmux, so their programs survive quitting Neovim; see
 -- lua/tmux_term.lua.
 
@@ -1160,6 +1161,23 @@ local function select_terminal()
   end)
 end
 
+-- Switch a float between its normal size and the whole editor. The sizes are
+-- functions so the float still fits after Neovim is resized.
+local function toggle_fullscreen(term)
+  if not term:is_float() then return end
+  local o = term.float_opts
+  if term.normal_float then
+    o.width, o.height, o.row, o.col = unpack(term.normal_float, 1, 4)
+    term.normal_float = nil
+  else
+    term.normal_float = { o.width, o.height, o.row, o.col }
+    o.width = function() return vim.o.columns - 2 end -- 2 for the border
+    o.height = function() return vim.o.lines - vim.o.cmdheight - 2 end
+    o.row, o.col = 0, 0
+  end
+  require("toggleterm.ui").update_float(term)
+end
+
 ---@type LazySpec
 return {
   "akinsho/toggleterm.nvim",
@@ -1187,6 +1205,7 @@ return {
     opts.on_create = function(t)
       if on_create then on_create(t) end -- keep AstroNvim's own mappings
       local function map(lhs, rhs, desc) vim.keymap.set({ "n", "t" }, lhs, rhs, { desc = desc, buffer = t.bufnr }) end
+      map("<F12>", function() toggle_fullscreen(t) end, "Toggle fullscreen")
       for _, key in ipairs(select_keys) do
         map(key, select_terminal, "Select terminal")
       end
@@ -1220,6 +1239,11 @@ inside any terminal, and opens the one you pick. `<F7>`, `Shift+F7` or
 `<Esc>` closes the list and returns to the terminal you were in. Lazygit is
 not in the list; use `<F8>`. Many terminals send `Shift+F7` as `<F19>`, so
 both names are mapped.
+
+`<F12>` inside a floating terminal, lazygit included, switches it between
+its normal size and the whole Neovim window. Each terminal keeps its size
+while hidden, until its program exits or you quit Neovim. In a split it
+does nothing. Programs in the terminal no longer receive `<F12>`.
 
 ## Terminals that outlive Neovim (tmux)
 
@@ -1383,6 +1407,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `toggleterm.lua` `<F8>` | Shows and hides lazygit without quitting it |
 | `toggleterm.lua` `<F7>` in lazygit, `<F8>` in a terminal | Switch between lazygit and the normal terminal |
 | `toggleterm.lua` `Shift+F7` (`<F19>`) | Lists the plain terminals and opens the picked one |
+| `toggleterm.lua` `<F12>` in a floating terminal | Toggles fullscreen, lazygit included |
 | `marks.lua` swap | `'` jumps to the exact mark position, `` ` `` to the line |
 
 ## Gotchas
