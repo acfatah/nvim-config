@@ -16,6 +16,16 @@ return {
           desc = "Save the current session on close",
           callback = function() require("resession").save_all { notify = false } end,
         })
+        -- Sessions never include the tree's window. Scheduled, because resession
+        -- still reloads the current buffer after this event.
+        opts.autocmds.neotree_after_session_load = {
+          {
+            event = "User",
+            pattern = "ResessionLoadPost",
+            desc = "Open Neo-tree after loading a session",
+            callback = vim.schedule_wrap(function() vim.cmd.Neotree "show" end),
+          },
+        }
       end,
     },
   },
