@@ -796,10 +796,12 @@ return {
 
 Create `~/.config/nvim/lua/resession/extensions/terminals.lua` (resession
 loads extension `terminals` from `resession.extensions.terminals` on the
-runtimepath):
+runtimepath). It needs `lua/tmux_term.lua` from
+[Terminals that outlive Neovim](#terminals-that-outlive-neovim-tmux):
 
 ```lua
--- Save toggleterm terminals (cmd, cwd, layout); reopen them on load
+-- Save toggleterm terminals (id, cmd, cwd, layout); reopen them on load.
+-- Terminals that run in tmux (see tmux_term.lua) reattach to their programs.
 local M = {}
 
 M.on_save = function()
@@ -808,25 +810,56 @@ M.on_save = function()
   local out = {}
   for _, t in ipairs(tt.get_all(true)) do -- true = include hidden
     table.insert(out, {
+      id = t.id,
       cmd = t.cmd,
       dir = t.dir, -- cwd the term was spawned in
       direction = t.direction,
       open = t:is_open(),
+      tmux_base = t.tmux_base, -- set only when the term runs in tmux
     })
   end
   return out
 end
 
+-- Detach the previous session's tmux terminals; their programs keep running
+M.on_pre_load = function()
+  require("tmux_term").base = nil
+  local ok, tt = pcall(require, "toggleterm.terminal")
+  if not ok then return end
+  for _, t in ipairs(tt.get_all(true)) do
+    if t.tmux_base then t:shutdown() end
+  end
+end
+
+local function restore(t)
+  if t.cmd then
+    if t.open then
+      require("astrocore").toggle_term_cmd { cmd = t.cmd, dir = t.dir, direction = t.direction }
+    end
+    return
+  end
+  -- Reattach hidden tmux terminals too, so new terminals do not take their ids
+  local tmux_base = require("tmux_term").enabled() and t.tmux_base or nil
+  if not t.open and not tmux_base then return end
+  require("lazy").load { plugins = { "toggleterm.nvim" } }
+  local term = require("toggleterm.terminal").Terminal:new {
+    id = t.id,
+    dir = t.dir,
+    direction = t.direction,
+    tmux_base = tmux_base,
+  }
+  -- `new` returns the terminal that has this id, if one is still running
+  if t.open then
+    if not term:is_open() then term:open() end
+  elseif not term.bufnr then
+    term:spawn()
+  end
+end
+
 M.on_post_load = function(data)
   vim.schedule(function() -- wait until windows/buffers are restored
     for _, t in ipairs(data or {}) do
-      if t.open then
-        require("astrocore").toggle_term_cmd {
-          cmd = t.cmd,
-          dir = t.dir,
-          direction = t.direction,
-        }
-      end
+      restore(t)
     end
   end)
 end
@@ -841,11 +874,11 @@ terminal that was open comes back with its command, directory and layout
 
 Session gotchas:
 
-- **Commands restart.** A terminal reopens by running its command again
-  in a new shell; scrollback and the running process are not restored.
-- **Hidden terminals** are saved but only reopened if they were open at
-  save time.
-- **Plain shells** (no command) come back as a default shell terminal.
+- **Plain shells** reattach to their tmux session with their programs
+  still running, whether they were open or hidden. Inside tmux, or without
+  tmux installed, only the open ones come back, as new shells.
+- **Terminals with a command,** such as lazygit, run it again. They are
+  reopened only if they were open at save time.
 
 ### Open sessions from the shell
 
@@ -957,6 +990,8 @@ Create `~/.config/nvim/lua/plugins/toggleterm.lua`:
 -- <F8> toggles lazygit in the same terminal as <Leader>gg, and hides it without
 -- quitting. <F7> inside lazygit switches to the normal terminal, and <F8>
 -- inside a normal terminal switches back.
+-- Plain terminals run in tmux, so their programs survive quitting Neovim; see
+-- lua/tmux_term.lua.
 
 local toggle_lazygit -- AstroNvim's <Leader>gg action, set in `specs` below
 
@@ -1000,6 +1035,8 @@ return {
     {
       "AstroNvim/astrocore",
       opts = function(_, opts)
+        opts.mappings.n["<Leader>uT"] =
+          { function() require("tmux_term").toggle() end, desc = "Toggle tmux for new terminals" }
         -- AstroNvim only sets <Leader>gg when git and lazygit are installed
         local lazygit = opts.mappings.n["<Leader>gg"]
         if not lazygit then return end
@@ -1010,6 +1047,7 @@ return {
   },
   opts = function(_, opts)
     opts.direction = "float"
+    opts.shell = function() return require("tmux_term").shell() end
     local on_create = opts.on_create
     opts.on_create = function(t)
       if on_create then on_create(t) end -- keep AstroNvim's own mappings
@@ -1038,6 +1076,111 @@ is set only when `git` and `lazygit` are installed.
 focuses that terminal if it is already visible in a split. `<F8>` inside a
 normal terminal switches back to lazygit. Programs in that terminal no
 longer receive `<F8>`, such as `htop` or `mc`.
+
+## Terminals that outlive Neovim (tmux)
+
+Plain terminals run in tmux, so quitting Neovim leaves their programs
+running, and loading the session reattaches them. This needs `tmux`
+(tested with 3.4); without it, terminals are plain shells.
+
+Create `~/.config/nvim/lua/tmux_term.lua`:
+
+```lua
+-- Run plain toggleterm terminals in tmux, so their programs outlive Neovim.
+-- Each terminal gets its own tmux session, "nvim@<base>-<terminal id>". <base>
+-- is the loaded named session, or else the working directory's path from home.
+-- Inside tmux this is off: the outer tmux already keeps Neovim running, and
+-- nesting would mean pressing the prefix twice.
+-- <Leader>uT turns it off and on for new terminals. To start with it off, set
+-- `vim.g.tmux_terminals = false` in init.lua.
+local M = {
+  base = nil, -- shared by all terminals until another session is loaded
+}
+
+function M.enabled()
+  return vim.g.tmux_terminals ~= false and not vim.env.TMUX and vim.fn.executable "tmux" == 1
+end
+
+-- Terminals that are already open stay as they are
+function M.toggle()
+  vim.g.tmux_terminals = vim.g.tmux_terminals == false
+  local state = vim.g.tmux_terminals and "on" or "off"
+  if vim.g.tmux_terminals and not M.enabled() then
+    state = "on, but not used " .. (vim.env.TMUX and "inside tmux" or "without tmux installed")
+  end
+  require("astrocore").notify("tmux for new terminals: " .. state)
+end
+
+local function compute_base()
+  local session = require("resession").get_current_session_info()
+  local name
+  if session and session.dir == "session" and session.name ~= "Last Session" then
+    name = session.name
+  else
+    name = vim.fn.fnamemodify(vim.fn.getcwd(-1, -1), ":~"):gsub("^~?/", "")
+    if name == "~" then name = "home" end
+  end
+  -- tmux reserves "." and ":", and tmux-resurrect skips the screen contents of
+  -- sessions with "/" in their name
+  return (name:gsub("[^%w_-]", "_"))
+end
+
+-- toggleterm's `shell` option. toggleterm does not say which terminal it is
+-- for, but it calls this inside the new terminal's buffer. It also calls it
+-- without one, to detect the shell type, which gets the plain shell.
+function M.shell()
+  if not M.enabled() then return vim.o.shell end
+  local buf = vim.api.nvim_get_current_buf()
+  local term = vim.iter(require("toggleterm.terminal").get_all(true)):find(function(t) return t.bufnr == buf end)
+  if not term or term.job_id then return vim.o.shell end
+  M.base = term.tmux_base or M.base or compute_base()
+  term.tmux_base = M.base
+  -- -A attaches when the session exists.
+  return ("tmux new-session -A -s %s ';' set-option status off"):format(
+    vim.fn.shellescape(("nvim@%s-%d"):format(M.base, term.id))
+  )
+end
+
+return M
+```
+
+`toggleterm.lua` above uses it through `opts.shell`. Terminals with their
+own command (lazygit, node, btm) do not run in tmux.
+
+Each terminal is one tmux session:
+
+| Neovim session | tmux session of terminal 1 |
+|---|---|
+| Named `vue-ui` | `nvim@vue-ui-1` |
+| None, or a dirsession, in `~/personal/vue-ui` | `nvim@personal_vue-ui-1` |
+
+Attach from any shell with `tmux attach -t '=nvim@vue-ui-1'`. The status
+bar is hidden in these sessions; the tmux prefix and `b` shows it, if
+`tmux.conf` binds that key to `set status`.
+
+`<Leader>uT` turns tmux off and on for new terminals, until Neovim quits.
+It is on by default; to start with it off, add this to `init.lua`:
+
+```lua
+vim.g.tmux_terminals = false
+```
+
+Tmux terminal gotchas:
+
+- **Inside tmux it is off.** When Neovim itself runs inside tmux (`$TMUX`
+  is set), terminals are plain shells, because nesting would need the
+  prefix twice. Their programs stop when Neovim quits.
+- **Scroll with the mouse wheel or tmux copy mode.** Neovim's terminal
+  buffer holds only the visible screen.
+- **Detaching closes the terminal window.** The program keeps running, and
+  `<F7>` reattaches it.
+- **Leftover sessions are reused.** Without a loaded session, a new
+  terminal attaches to an existing tmux session of the same name, in its
+  old folder. End one with `exit`, or with `tmux kill-session`.
+- **Load and save sessions with tmux on.** With it off, open tmux terminals
+  come back as plain shells and hidden ones do not come back. Saving then
+  drops their tmux names. The programs keep running in tmux.
+- **Two Neovims on one session** show the same terminals.
 
 ## Marks: swap ' and `
 
@@ -1089,6 +1232,8 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
 | `resession.lua` + `extensions/terminals.lua` | Sessions save and reopen toggleterm terminals |
+| `tmux_term.lua` + `toggleterm.lua` `shell` | Outside tmux, plain terminals run in `nvim@...` tmux sessions and survive quitting Neovim |
+| `toggleterm.lua` `<Leader>uT` | Turns tmux off and on for new terminals |
 | `shell/nvim-sessions.bash` | `nvim:session:*` Bash commands open and list saved sessions |
 | `toggleterm.lua` `direction = "float"` | Plain terminals open floating instead of a horizontal split |
 | `toggleterm.lua` `<F8>` | Shows and hides lazygit without quitting it |

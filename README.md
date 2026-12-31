@@ -33,6 +33,26 @@ nvim
   `CODETIME_TOKEN`. It is never stored in this repo.
 - Plugin versions are pinned by `lazy-lock.json`; run `:Lazy restore` to
   match them exactly.
+- Optional: install `tmux` to keep terminal programs running after you quit
+  Neovim (see below).
+
+## 🖥️ Terminals in tmux
+
+With [tmux](https://github.com/tmux/tmux) installed (tested with 3.4), each
+plain terminal (`<F7>`) runs in its own tmux session, so its programs keep
+running after you quit Neovim. Loading the Neovim session reattaches them.
+
+- **Names:** `nvim@<session>-<id>`, such as `nvim@vue-ui-1`, or the folder's
+  path from home when no named session is loaded.
+- **Attach from any shell:** `tmux attach -t '=nvim@vue-ui-1'`.
+- **Clean up:** type `exit` in the terminal, or run
+  `tmux kill-session -t '=nvim@vue-ui-1'`. The sessions stay until then.
+- **Turn it off:** `<Leader>uT` toggles it for new terminals. Set
+  `vim.g.tmux_terminals = false` in `init.lua` to start with it off.
+- **Plain shells instead:** when Neovim itself runs inside tmux, or tmux is
+  not installed.
+
+Details and gotchas: [docs/SETUP.md](docs/SETUP.md#terminals-that-outlive-neovim-tmux).
 
 ## 🔒 Secret scanning
 
