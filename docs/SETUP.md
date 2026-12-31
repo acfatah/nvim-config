@@ -840,6 +840,102 @@ Session gotchas:
   save time.
 - **Plain shells** (no command) come back as a default shell terminal.
 
+### Open sessions from the shell
+
+`nvim` has no short way to start in a saved session, so
+`shell/nvim-sessions.bash` adds Bash functions for it:
+
+| Command | Effect |
+|---|---|
+| `nvim:session:open [name]` | Opens a named session, or shows a picker without a name |
+| `nvim:session:last` | Opens the session autosaved on the last quit |
+| `nvim:session:here` | Opens the session saved for the current folder |
+| `nvim:session:list` | Prints the named sessions without opening Neovim |
+
+Tab completes session names after `nvim:session:open`.
+
+Create `~/.config/nvim/shell/nvim-sessions.bash` (a clone of this repo
+already has it):
+
+```bash
+# Neovim session commands for Bash (AstroNvim + resession.nvim).
+# Source this file from ~/.bashrc or ~/.bash_aliases.
+#
+#   nvim:session:open [name]  open a named session, or pick one
+#   nvim:session:last         open the session autosaved on the last quit
+#   nvim:session:here         open the session saved for this folder
+#   nvim:session:list         print the named sessions
+
+# Print the names of the saved sessions, one per line.
+_nvim_session_names() {
+    local file
+    for file in "${XDG_DATA_HOME:-$HOME/.local/share}"/nvim/session/*.json; do
+        [ -e "$file" ] || continue
+        file=${file##*/}
+        printf '%s\n' "${file%.json}"
+    done
+}
+
+# _nvim_session_load <folder> <name>: check that the session exists, then
+# load it. The name goes through the environment, so quotes in it are safe.
+_nvim_session_load() {
+    # resession.nvim stores "/" and ":" as "_" in file names
+    local file="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/$1/${2//[\/:]/_}.json"
+    if [ ! -f "$file" ]; then
+        printf 'No saved session: %s\n' "$2" >&2
+        return 1
+    fi
+    NVIM_SESSION_DIR="$1" NVIM_SESSION_NAME="$2" nvim -c \
+        'lua require("resession").load(vim.env.NVIM_SESSION_NAME, { dir = vim.env.NVIM_SESSION_DIR })'
+}
+
+nvim:session:open() {
+    if [ -n "$1" ]; then
+        _nvim_session_load session "$1"
+    else
+        nvim -c 'lua require("resession").load()'
+    fi
+}
+
+nvim:session:last() { _nvim_session_load session "Last Session"; }
+nvim:session:here() { _nvim_session_load dirsession "$(pwd -P)"; }
+nvim:session:list() { _nvim_session_names; }
+
+# Tab-complete session names for nvim:session:open.
+_nvim_session_complete() {
+    local name
+    COMPREPLY=()
+    while IFS= read -r name; do
+        if [[ $name == "$2"* ]]; then
+            COMPREPLY+=("$(printf '%q' "$name")")
+        fi
+    done < <(_nvim_session_names)
+}
+complete -F _nvim_session_complete nvim:session:open
+```
+
+Load it from `~/.bashrc` or `~/.bash_aliases`, then open a new terminal:
+
+```bash
+if [ -f ~/.config/nvim/shell/nvim-sessions.bash ]; then
+    . ~/.config/nvim/shell/nvim-sessions.bash
+fi
+```
+
+Optional: Bash breaks words at `:`, so Tab does not complete the command
+names themselves. This line, in the same file, turns that on:
+
+```bash
+COMP_WORDBREAKS=${COMP_WORDBREAKS//:/}
+```
+
+It affects every command: a path after a colon, as in
+`PATH=/usr/bin:/usr/loc`, no longer completes.
+
+A named or per-folder session whose project folder was moved or deleted
+fails to load with `E344: Can't find directory`. Restore the folder, or
+delete the session with `<Leader>Sd` (`<Leader>SD` for a dirsession).
+
 ## Terminals: float by default, F8 for lazygit
 
 AstroNvim's toggleterm opens plain terminals (`<F7>`, `<C-'>`,
@@ -985,6 +1081,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
 | `resession.lua` + `extensions/terminals.lua` | Sessions save and reopen toggleterm terminals |
+| `shell/nvim-sessions.bash` | `nvim:session:*` Bash commands open and list saved sessions |
 | `toggleterm.lua` `direction = "float"` | Plain terminals open floating instead of a horizontal split |
 | `toggleterm.lua` `<F8>` | Shows and hides lazygit without quitting it |
 | `toggleterm.lua` `<F7>` in lazygit, `<F8>` in a terminal | Switch between lazygit and the normal terminal |
