@@ -34,6 +34,13 @@ vim.api.nvim_create_user_command('Glow', function(args)
   require('snacks').terminal({ 'glow', '-p', '-s', style, vim.fn.fnamemodify(file, ':p') })
 end, { nargs = '?', complete = 'file' })
 
+-- Define a custom command :Mdv [file] (defaults to the current file)
+vim.api.nvim_create_user_command('Mdv', function(args)
+  local file = args.args ~= '' and args.args or vim.fn.expand('%:p')
+  if file == '' then return end
+  require('snacks').terminal({ 'mdv', vim.fn.fnamemodify(file, ':p') })
+end, { nargs = '?', complete = 'file' })
+
 -- Define a custom command :Lazygit
 vim.api.nvim_create_user_command('Lazygit', function()
   vim.cmd('terminal lazygit')
