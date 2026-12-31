@@ -61,6 +61,12 @@ line is removed. Active custom files:
 | `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two |
 | `plugins/marks.lua` | swaps `'` and `` ` `` (n/x/o): `'` jumps to the exact mark position |
 
+`shell/nvim-sessions.bash` is not Lua and Neovim never loads it: it holds
+the `nvim:session:*` Bash commands, which the user's shell sources. It
+reads resession's `session` and `dirsession` folders directly, so it
+depends on resession's file naming (`/` and `:` become `_`). Lint it with
+`shellcheck`.
+
 **Extending AstroNvim, not replacing it.** Keymaps and autocmds go through
 an `AstroNvim/astrocore` entry in the plugin's `specs` (`opts.mappings`,
 `opts.autocmds`), keeping them next to the plugin they belong to. Plugin
