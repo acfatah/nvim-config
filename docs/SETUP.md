@@ -7,8 +7,9 @@
 
 How to make Neo-tree open at the directory you launched Neovim with
 (`nvim <dir>`), and show `__git_ps1`-style flags (`*+$%`) on git
-repo/worktree root folders. `<Space>e` keeps AstroNvim's default: toggle
-the tree at the cwd and highlight the currently open file.
+repo/worktree root folders. The tree opens as a sidebar and stays open when
+you open a file. `<Space>e` keeps AstroNvim's default: toggle the tree at
+the cwd and highlight the currently open file.
 
 ## Problem
 
@@ -351,6 +352,9 @@ local function close_buffer(force)
   on_next_file(blank, tree_win, width)
 end
 
+-- read at startup, before `cd_to_dir_arg` makes a relative argument stale
+local opened_on_dir = vim.fn.argc() > 0 and vim.fn.isdirectory(vim.fn.argv(0)) == 1
+
 return {
   "nvim-neo-tree/neo-tree.nvim",
   -- track main until a release ships 162f9b9 (E95 on stale-tab render)
@@ -394,6 +398,9 @@ return {
     local fs = opts.filesystem or {}
     opts.filesystem = fs
     fs.bind_to_cwd = true
+    -- `nvim <dir>`: open the tree as a sidebar, so opening a file keeps it;
+    -- AstroNvim's "open_current" shows it in the window the file then takes
+    fs.hijack_netrw_behavior = "open_default"
     fs.follow_current_file = { enabled = true }
     -- always show dotfiles and gitignored files; `H` still toggles per session
     fs.filtered_items = vim.tbl_deep_extend("force", fs.filtered_items or {}, {
@@ -415,6 +422,19 @@ return {
     table.insert(opts.event_handlers, {
       event = "neo_tree_buffer_enter",
       handler = function() vim.b.completion = false end,
+    })
+    -- `nvim <dir>` puts an empty buffer beside the tree: drop it after the
+    -- first file opens
+    table.insert(opts.event_handlers, {
+      event = "neo_tree_window_after_open",
+      handler = function()
+        if not opened_on_dir then return end
+        opened_on_dir = false
+        for _, win in ipairs(editor_wins()) do
+          local buf = vim.api.nvim_win_get_buf(win)
+          if is_blank(buf) then return on_next_file(buf) end
+        end
+      end,
     })
 
     -- `M`: preview the file under the cursor with :Glow (init.lua)

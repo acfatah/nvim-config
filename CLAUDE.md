@@ -55,7 +55,7 @@ line is removed. Active custom files:
 
 | File | Purpose |
 |---|---|
-| `plugins/neo-tree.lua` | cd into `nvim <dir>` arg; `__git_ps1` flags on repo roots; `/` live-filters visible rows (`filter_visible`, uses neo-tree internals), `g/` is the default recursive filter; `<Leader>c`/`<Leader>C` on the last file focus and widen the tree (`close_buffer`); tracks neo-tree `main` |
+| `plugins/neo-tree.lua` | cd into `nvim <dir>` arg, with the tree as a sidebar that stays open (`hijack_netrw_behavior`); `__git_ps1` flags on repo roots; `/` live-filters visible rows (`filter_visible`, uses neo-tree internals), `g/` is the default recursive filter; `<Leader>c`/`<Leader>C` on the last file focus and widen the tree (`close_buffer`); tracks neo-tree `main` |
 | `plugins/diffview.lua` | diffview.nvim + `<Leader>gD/gh/gH/gm` |
 | `plugins/codetime-dev.lua` | codetime.dev dashboard client (acfatah) + heirline statusline item |
 | `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two; `Shift+F7` (`<F19>`) picks a plain terminal from a list; `shell` comes from `tmux_term.lua` |
