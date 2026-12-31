@@ -58,7 +58,9 @@ line is removed. Active custom files:
 | `plugins/neo-tree.lua` | cd into `nvim <dir>` arg; `__git_ps1` flags on repo roots; `/` live-filters visible rows (`filter_visible`, uses neo-tree internals), `g/` is the default recursive filter; `<Leader>c`/`<Leader>C` on the last file focus and widen the tree (`close_buffer`); tracks neo-tree `main` |
 | `plugins/diffview.lua` | diffview.nvim + `<Leader>gD/gh/gH/gm` |
 | `plugins/codetime-dev.lua` | codetime.dev dashboard client (acfatah) + heirline statusline item |
-| `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two |
+| `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two; `shell` comes from `tmux_term.lua` |
+| `tmux_term.lua` (in `lua/`) | outside tmux, runs each plain terminal in its own tmux session, `nvim@<session or path>-<id>`, so programs survive quitting Neovim |
+| `resession/extensions/terminals.lua` (in `lua/`) | saves terminals with a session; reattaches the tmux ones on load |
 | `plugins/marks.lua` | swaps `'` and `` ` `` (n/x/o): `'` jumps to the exact mark position |
 
 `shell/nvim-sessions.bash` is not Lua and Neovim never loads it: it holds
@@ -92,6 +94,9 @@ statusline).
   `162f9b9` (E95 stale-tab render fix); remove it then.
 - Heirline's winbar is free for unlisted buffers, but Neo-tree's winbar is
   taken by its source selector tabs.
+- `tmux_term.lua` sets `tmux_base` on toggleterm's terminal objects, and
+  `resession/extensions/terminals.lua` saves and restores it; a terminal
+  without it is a plain shell or a command.
 - `glow-style.json` (repo root) is the style for the `:Glow [file]`
   command in `init.lua`, which runs `glow -p -s <stdpath("config")>/...`
   in a snacks terminal; neo-tree's `M` mapping calls it on the file under

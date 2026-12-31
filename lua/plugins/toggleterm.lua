@@ -3,6 +3,8 @@
 -- <F8> toggles lazygit in the same terminal as <Leader>gg, and hides it without
 -- quitting. <F7> inside lazygit switches to the normal terminal, and <F8>
 -- inside a normal terminal switches back.
+-- Plain terminals run in tmux, so their programs survive quitting Neovim; see
+-- lua/tmux_term.lua.
 
 local toggle_lazygit -- AstroNvim's <Leader>gg action, set in `specs` below
 
@@ -56,6 +58,7 @@ return {
   },
   opts = function(_, opts)
     opts.direction = "float"
+    opts.shell = function() return require("tmux_term").shell() end
     local on_create = opts.on_create
     opts.on_create = function(t)
       if on_create then on_create(t) end -- keep AstroNvim's own mappings
