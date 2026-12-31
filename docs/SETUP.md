@@ -784,13 +784,33 @@ AstroNvim bundles
 exit), but a restored session drops toggleterm terminals. A small
 resession extension saves them and reopens the ones that were open.
 
+AstroNvim also leaves named sessions as they were last saved by hand. The
+config below saves the current one every 60 seconds and on quit.
+
 Create `~/.config/nvim/lua/plugins/resession.lua`:
 
 ```lua
 ---@type LazySpec
 return {
   "stevearc/resession.nvim",
-  opts = { extensions = { terminals = {} } },
+  opts = {
+    extensions = { terminals = {} },
+    autosave = { enabled = true, interval = 60, notify = false },
+  },
+  specs = {
+    {
+      "AstroNvim/astrocore",
+      opts = function(_, opts)
+        -- Must run before AstroNvim's own quit save, which switches the current
+        -- session to "Last Session" and then the directory's one.
+        table.insert(opts.autocmds.resession_auto_save, 1, {
+          event = "VimLeavePre",
+          desc = "Save the current session on close",
+          callback = function() require("resession").save_all { notify = false } end,
+        })
+      end,
+    },
+  },
 }
 ```
 
@@ -874,6 +894,9 @@ terminal that was open comes back with its command, directory and layout
 
 Session gotchas:
 
+- **Named sessions** are autosaved only after you load or save one in that
+  Neovim, and each save overwrites the stored layout. To keep a fixed
+  snapshot, turn `autosave` off and remove the `specs` block.
 - **Plain shells** reattach to their tmux session with their programs
   still running, whether they were open or hidden. Inside tmux, or without
   tmux installed, only the open ones come back, as new shells.
@@ -1291,7 +1314,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `<Space>c` / `<Space>C` (`close_buffer`) | After the last file closes, focuses a widened tree instead of an empty buffer; opening a file restores the width and drops that buffer |
 | autocmd `neotree_repo_git_flags` + `git_event` handler | Refresh flags after focus/save/terminal/git changes |
 | `tag-editing.lua` parser pin | nvim-ts-autotag renames and closes tags in HTML, Vue, JSX/TSX |
-| `resession.lua` + `extensions/terminals.lua` | Sessions save and reopen toggleterm terminals |
+| `resession.lua` + `extensions/terminals.lua` | Sessions save and reopen toggleterm terminals; the current session autosaves every 60 seconds and on quit |
 | `tmux_term.lua` + `toggleterm.lua` `shell` | Outside tmux, plain terminals run in `nvim@...` tmux sessions and survive quitting Neovim |
 | `toggleterm.lua` `<Leader>uT` | Turns tmux off and on for new terminals |
 | `shell/nvim-sessions.bash` | `nvim:session:*` Bash commands open and list saved sessions |
