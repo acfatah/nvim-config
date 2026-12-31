@@ -47,6 +47,8 @@ running after you quit Neovim. Loading the Neovim session reattaches them.
 - **Attach from any shell:** `tmux attach -t '=nvim@vue-ui-1'`.
 - **Clean up:** type `exit` in the terminal, or run
   `tmux kill-session -t '=nvim@vue-ui-1'`. The sessions stay until then.
+- **Turn it off:** `<Leader>uT` toggles it for new terminals. Set
+  `vim.g.tmux_terminals = false` in `init.lua` to start with it off.
 - **Plain shells instead:** when Neovim itself runs inside tmux, or tmux is
   not installed.
 

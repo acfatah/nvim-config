@@ -48,6 +48,8 @@ return {
     {
       "AstroNvim/astrocore",
       opts = function(_, opts)
+        opts.mappings.n["<Leader>uT"] =
+          { function() require("tmux_term").toggle() end, desc = "Toggle tmux for new terminals" }
         -- AstroNvim only sets <Leader>gg when git and lazygit are installed
         local lazygit = opts.mappings.n["<Leader>gg"]
         if not lazygit then return end

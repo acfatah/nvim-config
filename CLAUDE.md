@@ -59,7 +59,7 @@ line is removed. Active custom files:
 | `plugins/diffview.lua` | diffview.nvim + `<Leader>gD/gh/gH/gm` |
 | `plugins/codetime-dev.lua` | codetime.dev dashboard client (acfatah) + heirline statusline item |
 | `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two; `shell` comes from `tmux_term.lua` |
-| `tmux_term.lua` (in `lua/`) | outside tmux, runs each plain terminal in its own tmux session, `nvim@<session or path>-<id>`, so programs survive quitting Neovim |
+| `tmux_term.lua` (in `lua/`) | outside tmux, runs each plain terminal in its own tmux session, `nvim@<session or path>-<id>`, so programs survive quitting Neovim; `<Leader>uT` or `vim.g.tmux_terminals = false` turns it off |
 | `resession/extensions/terminals.lua` (in `lua/`) | saves terminals with a session; reattaches the tmux ones on load |
 | `plugins/marks.lua` | swaps `'` and `` ` `` (n/x/o): `'` jumps to the exact mark position |
 

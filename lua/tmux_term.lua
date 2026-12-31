@@ -3,11 +3,25 @@
 -- is the loaded named session, or else the working directory's path from home.
 -- Inside tmux this is off: the outer tmux already keeps Neovim running, and
 -- nesting would mean pressing the prefix twice.
+-- <Leader>uT turns it off and on for new terminals. To start with it off, set
+-- `vim.g.tmux_terminals = false` in init.lua.
 local M = {
   base = nil, -- shared by all terminals until another session is loaded
 }
 
-function M.enabled() return not vim.env.TMUX and vim.fn.executable "tmux" == 1 end
+function M.enabled()
+  return vim.g.tmux_terminals ~= false and not vim.env.TMUX and vim.fn.executable "tmux" == 1
+end
+
+-- Terminals that are already open stay as they are
+function M.toggle()
+  vim.g.tmux_terminals = vim.g.tmux_terminals == false
+  local state = vim.g.tmux_terminals and "on" or "off"
+  if vim.g.tmux_terminals and not M.enabled() then
+    state = "on, but not used " .. (vim.env.TMUX and "inside tmux" or "without tmux installed")
+  end
+  require("astrocore").notify("tmux for new terminals: " .. state)
+end
 
 local function compute_base()
   local session = require("resession").get_current_session_info()
