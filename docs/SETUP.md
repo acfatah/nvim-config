@@ -990,6 +990,7 @@ Create `~/.config/nvim/lua/plugins/toggleterm.lua`:
 -- <F8> toggles lazygit in the same terminal as <Leader>gg, and hides it without
 -- quitting. <F7> inside lazygit switches to the normal terminal, and <F8>
 -- inside a normal terminal switches back.
+-- Shift+F7 lists the plain terminals to pick one, from anywhere.
 -- Plain terminals run in tmux, so their programs survive quitting Neovim; see
 -- lua/tmux_term.lua.
 
@@ -1028,6 +1029,53 @@ local function terminal_to_lazygit(term)
   open_ready(toggle_lazygit)
 end
 
+-- Terminals can send Shift+F7 as <F19>, so map both names.
+local select_keys = { "<F19>", "<S-F7>" }
+
+local function terminal_label(term)
+  local name = term.display_name
+    or term.tmux_base and ("nvim@%s-%d"):format(term.tmux_base, term.id)
+    or term:_display_name()
+  return ("%d: %s"):format(term.id, name)
+end
+
+-- Like :TermSelect, but usable inside a terminal. toggleterm closes a float as
+-- soon as the list takes focus, so cancelling has to reopen it.
+local function select_terminal()
+  require("lazy").load { plugins = { "toggleterm.nvim" } }
+  local terms = require "toggleterm.terminal"
+  local terminals = terms.get_all()
+  if #terminals == 0 then return vim.notify "No terminals are open yet" end
+  local focused = terms.get_focused_id()
+  local current = focused and terms.get(focused, true)
+  local typing = vim.api.nvim_get_mode().mode == "t"
+  -- Without these, <F7> would open a terminal on top of the list.
+  local keys = {}
+  for _, key in ipairs { "<F7>", unpack(select_keys) } do
+    keys[key] = { "cancel", mode = { "n", "i" } }
+  end
+  vim.ui.select(terminals, {
+    prompt = "Terminals",
+    format_item = terminal_label,
+    snacks = { win = { input = { keys = keys }, list = { keys = keys } } },
+  }, function(term)
+    local target = term or current
+    if not target then return end
+    local function show()
+      if target:is_open() then
+        target:focus()
+      else
+        target:open()
+      end
+    end
+    if term or typing then
+      open_ready(show)
+    else
+      vim.schedule(show)
+    end
+  end)
+end
+
 ---@type LazySpec
 return {
   "akinsho/toggleterm.nvim",
@@ -1035,6 +1083,9 @@ return {
     {
       "AstroNvim/astrocore",
       opts = function(_, opts)
+        for _, key in ipairs(select_keys) do
+          opts.mappings.n[key] = { select_terminal, desc = "Select terminal" }
+        end
         opts.mappings.n["<Leader>uT"] =
           { function() require("tmux_term").toggle() end, desc = "Toggle tmux for new terminals" }
         -- AstroNvim only sets <Leader>gg when git and lazygit are installed
@@ -1052,6 +1103,9 @@ return {
     opts.on_create = function(t)
       if on_create then on_create(t) end -- keep AstroNvim's own mappings
       local function map(lhs, rhs, desc) vim.keymap.set({ "n", "t" }, lhs, rhs, { desc = desc, buffer = t.bufnr }) end
+      for _, key in ipairs(select_keys) do
+        map(key, select_terminal, "Select terminal")
+      end
       if t.cmd and t.cmd:match "^lazygit" then
         map("<F8>", function() t:toggle() end, "Toggle lazygit")
         map("<F7>", function() lazygit_to_terminal(t) end, "Switch to terminal")
@@ -1076,6 +1130,12 @@ is set only when `git` and `lazygit` are installed.
 focuses that terminal if it is already visible in a split. `<F8>` inside a
 normal terminal switches back to lazygit. Programs in that terminal no
 longer receive `<F8>`, such as `htop` or `mc`.
+
+`Shift+F7` lists the plain terminals with their numbers, from a file or from
+inside any terminal, and opens the one you pick. `<F7>`, `Shift+F7` or
+`<Esc>` closes the list and returns to the terminal you were in. Lazygit is
+not in the list; use `<F8>`. Many terminals send `Shift+F7` as `<F19>`, so
+both names are mapped.
 
 ## Terminals that outlive Neovim (tmux)
 
@@ -1238,6 +1298,7 @@ up to the exact mark position and ``d`a`` deletes whole lines.
 | `toggleterm.lua` `direction = "float"` | Plain terminals open floating instead of a horizontal split |
 | `toggleterm.lua` `<F8>` | Shows and hides lazygit without quitting it |
 | `toggleterm.lua` `<F7>` in lazygit, `<F8>` in a terminal | Switch between lazygit and the normal terminal |
+| `toggleterm.lua` `Shift+F7` (`<F19>`) | Lists the plain terminals and opens the picked one |
 | `marks.lua` swap | `'` jumps to the exact mark position, `` ` `` to the line |
 
 ## Gotchas

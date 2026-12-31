@@ -58,7 +58,7 @@ line is removed. Active custom files:
 | `plugins/neo-tree.lua` | cd into `nvim <dir>` arg; `__git_ps1` flags on repo roots; `/` live-filters visible rows (`filter_visible`, uses neo-tree internals), `g/` is the default recursive filter; `<Leader>c`/`<Leader>C` on the last file focus and widen the tree (`close_buffer`); tracks neo-tree `main` |
 | `plugins/diffview.lua` | diffview.nvim + `<Leader>gD/gh/gH/gm` |
 | `plugins/codetime-dev.lua` | codetime.dev dashboard client (acfatah) + heirline statusline item |
-| `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two; `shell` comes from `tmux_term.lua` |
+| `plugins/toggleterm.lua` | terminals open floating by default (`direction = "float"`); `<F8>` toggles lazygit; `<F7>` in lazygit and `<F8>` in a terminal switch between the two; `Shift+F7` (`<F19>`) picks a plain terminal from a list; `shell` comes from `tmux_term.lua` |
 | `tmux_term.lua` (in `lua/`) | outside tmux, runs each plain terminal in its own tmux session, `nvim@<session or path>-<id>`, so programs survive quitting Neovim; `<Leader>uT` or `vim.g.tmux_terminals = false` turns it off |
 | `resession/extensions/terminals.lua` (in `lua/`) | saves terminals with a session; reattaches the tmux ones on load |
 | `plugins/marks.lua` | swaps `'` and `` ` `` (n/x/o): `'` jumps to the exact mark position |
