@@ -16,7 +16,7 @@
 Personal [AstroNvim](https://github.com/AstroNvim/AstroNvim) v6+ config.
 What is customized and why: [docs/SETUP.md](docs/SETUP.md).
 
-## 🛠️ Installation
+## Installation
 
 #### Make a backup of your current nvim and shared folder
 
@@ -49,7 +49,7 @@ nvim
 - Optional: install `tmux` to keep terminal programs running after you quit
   Neovim (see below).
 
-## 🖥️ Terminals in tmux
+## Terminals in tmux
 
 With [tmux](https://github.com/tmux/tmux) installed (tested with 3.4), each
 plain terminal (`<F7>`) runs in its own tmux session, so its programs keep
@@ -67,7 +67,7 @@ running after you quit Neovim. Loading the Neovim session reattaches them.
 
 Details and gotchas: [docs/SETUP.md](docs/SETUP.md#terminals-that-outlive-neovim-tmux).
 
-## 🔒 Secret scanning
+## Secret scanning
 
 Only needed in a clone you commit from. A pre-commit hook runs
 [Betterleaks](https://github.com/betterleaks/betterleaks) on the staged
