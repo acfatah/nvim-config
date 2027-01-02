@@ -1,5 +1,18 @@
 # nvim-config
 
+<p>
+  <a href="./LICENSE">
+    <img
+      alt="License"
+      src="https://img.shields.io/github/license/acfatah/nvim-config?style=flat-square"
+    ></a>
+  <a href="https://github.com/acfatah/nvim-config/commits/main">
+    <img
+      alt="Last commit"
+      src="https://img.shields.io/github/last-commit/acfatah/nvim-config?display_timestamp=committer&style=flat-square"
+    ></a>
+</p>
+
 Personal [AstroNvim](https://github.com/AstroNvim/AstroNvim) v6+ config.
 What is customized and why: [docs/SETUP.md](docs/SETUP.md).
 
