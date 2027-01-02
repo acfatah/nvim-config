@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Block a commit whose staged changes contain a secret, using Betterleaks.
+# Block a commit whose staged changes contain a secret, using Betterleaks v2.
 #
 # This repo is public on GitHub, so a token that gets pushed is exposed at
 # once and has to be revoked, not just deleted. Scanning before the commit
@@ -8,26 +8,48 @@
 # Enable per clone with: git config core.hooksPath .githooks
 #
 # How it works:
-#   --pre-commit --staged  scans only the staged diff, not the history.
+#   git diff --cached      passes only the staged changes. Its options undo
+#                          personal git settings that change the diff format.
 #   --redact               prints findings with the secret masked, so the
 #                          value does not land in terminal scrollback or
 #                          tmux history.
-#   Betterleaks exits 1 on a finding, and git aborts the commit.
+#   --validate=false and   keep the scan local. Otherwise BETTERLEAKS_VALIDATE
+#   --analyze=false        or BETTERLEAKS_ANALYZE in the environment would
+#                          send a found secret to its provider's API.
+#   --ignore-file          v2 does not load .betterleaksignore by itself.
+#   Betterleaks exits 1 on a finding, and git aborts the commit. pipefail
+#   aborts it too when git diff fails.
 #
-# Fails closed when the binary is missing: a fresh clone must not skip the
-# scan without anyone noticing. `git commit --no-verify` is the deliberate
-# way past it.
+# Fails closed when the binary is missing or is v1: a fresh clone must not
+# skip the scan without anyone noticing. `git commit --no-verify` is the
+# deliberate way past it.
 
 set -euo pipefail
 
 if ! command -v betterleaks >/dev/null 2>&1; then
 	cat >&2 <<'EOF'
 pre-commit: betterleaks is not installed, so the secret scan cannot run.
-Install it from https://github.com/betterleaks/betterleaks/releases and put
-the binary on PATH (for example in ~/.local/bin), then commit again.
+Install v2 as described in SETUP.md, then commit again.
 To commit without the scan, use: git commit --no-verify
 EOF
 	exit 1
 fi
 
-exec betterleaks git --pre-commit --staged --redact --verbose --no-banner .
+# v1 has no --git-diff, and its own error does not say that it is too old.
+help=$(betterleaks stdin --help 2>&1 || true)
+if [[ $help != *--git-diff* ]]; then
+	cat >&2 <<'EOF'
+pre-commit: this hook needs Betterleaks v2, but an older version is installed.
+Upgrade it as described in SETUP.md, then commit again.
+To commit without the scan, use: git commit --no-verify
+EOF
+	exit 1
+fi
+
+args=(--git-diff --redact --no-banner --validate=false --analyze=false)
+if [ -f .betterleaksignore ]; then
+	args+=(--ignore-file=.betterleaksignore)
+fi
+
+git diff --cached --no-ext-diff --no-textconv --no-color \
+	--src-prefix=a/ --dst-prefix=b/ | betterleaks stdin "${args[@]}"

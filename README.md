@@ -18,41 +18,15 @@ Each file in `lua/plugins/` explains its own customization in comments.
 
 ## Installation
 
-With [Claude Code](https://claude.com/claude-code), clone the repo, start
-`claude` inside it, and say "set up this machine". It follows
-[SETUP.md](SETUP.md). To do it by hand:
-
-#### Make a backup of your current nvim and shared folder
-
 ```shell
-mv ~/.config/nvim ~/.config/nvim.bak
-mv ~/.local/share/nvim ~/.local/share/nvim.bak
-mv ~/.local/state/nvim ~/.local/state/nvim.bak
-mv ~/.cache/nvim ~/.cache/nvim.bak
+git clone https://github.com/acfatah/nvim-config
+cd nvim-config
 ```
 
-#### Clone the repository
-
-```shell
-git clone https://github.com/acfatah/nvim-config ~/.config/nvim
-```
-
-#### Start Neovim
-
-```shell
-nvim
-```
-
-#### After cloning (other machines)
-
-- Install a Nerd Font on the host terminal (see
-  [SETUP.md](SETUP.md#4-nerd-font-the-user-does-this)).
-- codetime.dev token: `codetime token set <token>` or export
-  `CODETIME_TOKEN`. It is never stored in this repo.
-- Plugin versions are pinned by `lazy-lock.json`; run `:Lazy restore` to
-  match them exactly.
-- Optional: install `tmux` to keep terminal programs running after you quit
-  Neovim (see below).
+Then follow [SETUP.md](SETUP.md). With
+[Claude Code](https://claude.com/claude-code), start `claude` inside the clone
+and say "set up this machine". You can also run its steps by hand. It backs up
+an existing Neovim setup before linking this one.
 
 ## Terminals in tmux
 
@@ -81,7 +55,7 @@ running after you quit Neovim. Loading the Neovim session reattaches them.
 After you load or save a session, it autosaves every 60 seconds and on quit,
 terminals included. Each save overwrites the stored layout. These Bash
 commands open sessions from the shell, after
-[loading them](SETUP.md#7-session-commands-in-bash):
+[loading them](SETUP.md#10-session-commands-in-bash):
 
 | Command | Effect |
 |---|---|
@@ -122,27 +96,21 @@ Only needed in a clone you commit from. A pre-commit hook runs
 changes and blocks the commit when it finds a secret, printing the finding
 with the secret redacted.
 
-1. Install Betterleaks: download the archive for your platform from its
-   [releases page](https://github.com/betterleaks/betterleaks/releases),
-   check it against `checksums.txt`, and put the `betterleaks` binary on
-   `PATH`, for example in `~/.local/bin`.
+It needs Betterleaks v2. In `SETUP.md`,
+[step 4](SETUP.md#4-install-the-chosen-tools) installs it and
+[step 9](SETUP.md#9-secret-scan-hook) turns the hook on. Optionally, scan the
+whole history once, since the hook only sees new commits:
 
-2. Point git at the tracked hooks, once per clone:
-
-   ```shell
-   git config core.hooksPath .githooks
-   ```
-
-3. Optionally, scan the whole history once, since the hook only sees new
-   commits:
-
-   ```shell
-   betterleaks git --redact -v .
-   ```
+```shell
+betterleaks git --redact .
+```
 
 - **Off in a fresh clone:** git never enables hooks from a cloned repo on
-  its own, so the scan does nothing until step 2.
-- **Missing binary blocks every commit,** so the scan can't be skipped by
-  accident. `git commit --no-verify` skips it on purpose.
-- **False positives:** add a `betterleaks:allow` comment on the line, or
-  add the finding's fingerprint to `.betterleaksignore`.
+  its own, so the scan does nothing until you turn it on.
+- **A missing binary, or v1, blocks every commit,** so the scan can't be
+  skipped by accident. `git commit --no-verify` skips it on purpose.
+- **The hook never contacts a provider.** In v2, `-v` means "validate" and
+  sends a found secret to its provider's API, so leave it out of a scan.
+- **False positives:** add a `betterleaks:allow` comment on the line, or run
+  `betterleaks fingerprint` and add its output to `.betterleaksignore`.
+  Fingerprints from v1 do not work.
