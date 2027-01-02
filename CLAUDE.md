@@ -5,12 +5,12 @@ code in this repository.
 
 Personal AstroNvim v6 config (`~/.config/nvim`), plugins managed by
 lazy.nvim. Remote: https://github.com/acfatah/nvim-config (`origin`).
-`README.md` has the install steps (back up old nvim dirs, clone, start
-`nvim`); there is no separate AstroNvim install, because lazy.nvim fetches
-AstroNvim on first start.
+`SETUP.md` has the install steps; there is no separate AstroNvim install,
+because lazy.nvim fetches AstroNvim on first start.
 
 **Setting up a machine:** when the user says "set up this machine", follow
-the runbook in `SETUP.md`.
+the runbook in `SETUP.md`. Update it in the same change as any setup
+requirement, such as a new tool or a higher minimum version.
 
 ## Commands
 
@@ -119,11 +119,12 @@ statusline).
   when its usage notes change, and `SETUP.md` when a machine needs a new
   tool or step. Never copy a plugin file's code into the docs.
 - `plans/` is local-only (excluded via `.git/info/exclude`).
-- **Secret scanning:** `.githooks/pre-commit` runs Betterleaks (v1 CLI:
-  `betterleaks git --pre-commit --staged --redact`) on the staged diff and
-  fails closed when the binary is missing. It runs only after
+- **Secret scanning:** `.githooks/pre-commit` pipes the staged diff into
+  Betterleaks (v2 CLI: `betterleaks stdin --git-diff --redact`) and fails
+  closed when the binary is missing or is v1. It runs only after
   `git config core.hooksPath .githooks`. Lint it with
   `shellcheck .githooks/pre-commit`; scan the full history with
-  `betterleaks git --redact -v .`. Never bypass it with `--no-verify`; fix
+  `betterleaks git --redact .`, never with `-v`, which in v2 sends found
+  secrets to their provider's API. Never bypass it with `--no-verify`; fix
   the finding, or allow-list a false positive in `.betterleaksignore` with
   a reason.
