@@ -7,8 +7,10 @@ Personal AstroNvim v6 config (`~/.config/nvim`), plugins managed by
 lazy.nvim. Remote: https://github.com/acfatah/nvim-config (`origin`).
 `README.md` has the install steps (back up old nvim dirs, clone, start
 `nvim`); there is no separate AstroNvim install, because lazy.nvim fetches
-AstroNvim on first start. `docs/SETUP.md` is the human setup guide for
-other machines.
+AstroNvim on first start.
+
+**Setting up a machine:** when the user says "set up this machine", follow
+the runbook in `SETUP.md`.
 
 ## Commands
 
@@ -113,8 +115,9 @@ statusline).
 ## Conventions
 
 - Commit `lazy-lock.json` with any plugin add/update.
-- Keep `docs/SETUP.md` in sync when a plugin file changes: it embeds each
-  file's full Lua and is hard-wrapped at 80 columns.
+- Explain a customization in comments in its own file. Update `README.md`
+  when its usage notes change, and `SETUP.md` when a machine needs a new
+  tool or step. Never copy a plugin file's code into the docs.
 - `plans/` is local-only (excluded via `.git/info/exclude`).
 - **Secret scanning:** `.githooks/pre-commit` runs Betterleaks (v1 CLI:
   `betterleaks git --pre-commit --staged --redact`) on the staged diff and
